@@ -5,7 +5,7 @@ export const BRAND = {
   tagline: 'Photo of where you parked your bike, kept in a git repo you own.',
   storage: 'waarfiets', // prefix for this app's browser storage
   folder: 'waar-is-mijn-fiets', // folder inside the data repo
-  repo: 'https://github.com/barton-muller/md3-git-app-starter',
+  repo: 'https://github.com/barton-muller/waar-is-mijn-fiets',
   theme: 'forest',
   tokenGuide: 'https://github.com/barton-muller/git-as-backend/blob/main/docs/OAUTH-APPS.md#access-tokens',
   auth: {
