@@ -15,7 +15,9 @@
     "rename": "node scripts/rename.mjs",
     "tauri": "tauri",
     "test:tauri": "node scripts/check-tauri.mjs",
-    "test:android": "node scripts/check-android.mjs"
+    "test:android": "node scripts/check-android.mjs",
+    "test:gacb": "node scripts/check-gacb.mjs",
+    "check:starter": "node scripts/check-starter.mjs"
   },
   "dependencies": {
     "exifr": "^7.1.3",
