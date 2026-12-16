@@ -1,5 +1,5 @@
-# Builds the Android APK (signed) and the macOS DMG and attaches them to a GitHub Release, when package.json's version changes on
-# main. "Run workflow" with publish off builds both and keeps them as workflow artifacts only (a dry run).
+# Builds the Android APK (signed) and attaches it to a GitHub Release, when package.json's version changes on main.
+# "Run workflow" with publish off builds it and keeps it as a workflow artifact only (a dry run). Android only: this app has no macOS build.
 # Secrets: ANDROID_KEYSTORE_BASE64 (base64 of the .jks), ANDROID_KEY_PASSWORD (store and key password), ANDROID_KEY_ALIAS. Set them with scripts/setup-release.sh.
 name: Release
 on:
@@ -38,26 +38,6 @@ jobs:
           else
             echo "go=false" >> "$GITHUB_OUTPUT"; echo "publish=false" >> "$GITHUB_OUTPUT"; echo "version unchanged ($prev -> $version) or already released"
           fi
-
-  macos:
-    needs: check
-    if: needs.check.outputs.go == 'true'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
-        with: { workspaces: src-tauri }
-      - run: npm ci
-      - run: npm run tauri build -- --bundles dmg
-      - name: Name the file
-        run: |
-          mkdir -p out
-          for f in src-tauri/target/release/bundle/dmg/*.dmg; do cp "$f" "out/${{ github.event.repository.name }}-${{ needs.check.outputs.version }}-macos-arm64.dmg"; done
-      - uses: actions/upload-artifact@v4
-        with: { name: macos-dmg, path: out/*.dmg, if-no-files-found: error }
 
   android:
     needs: check
@@ -111,7 +91,7 @@ jobs:
         with: { name: android-apk, path: out/*.apk, if-no-files-found: error }
 
   release:
-    needs: [check, macos, android]
+    needs: [check, android]
     if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
     steps:
