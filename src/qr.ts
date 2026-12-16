@@ -21,6 +21,8 @@ function* tiles(w: number, h: number, n = 3) {
   }
 }
 
+const BUDGET_MS = 2500;
+
 async function zxing(bmp: ImageBitmap): Promise<string | undefined> {
   const { readBarcodes, prepareZXingModule } = await import('zxing-wasm/reader');
   await prepareZXingModule({ overrides: { locateFile: (p: string, prefix: string) => (p.endsWith('.wasm') ? wasm : prefix + p) }, fireImmediately: true });
@@ -34,8 +36,12 @@ async function zxing(bmp: ImageBitmap): Promise<string | undefined> {
   // Keep the work bounded on a 12 MP camera file: the whole image at most 2000 px, each tile 1200 px (2x for small images).
   const first = await readBarcodes(draw(0, 0, bmp.width, bmp.height, Math.min(1, 2000 / Math.max(bmp.width, bmp.height))), opts);
   if (first[0]?.text) return first[0].text;
+  // Tiles are the slow part when there is no code (up to 9 more passes): skip the inverted and rotated searches there and stop after a time budget.
+  const quick = { ...opts, tryInvert: false, tryRotate: false };
+  const stop = performance.now() + BUDGET_MS;
   for (const t of tiles(bmp.width, bmp.height)) {
-    const r = await readBarcodes(draw(t.x, t.y, t.w, t.h, Math.min(2, 1200 / t.w)), opts);
+    if (performance.now() > stop) break;
+    const r = await readBarcodes(draw(t.x, t.y, t.w, t.h, Math.min(2, 1200 / t.w)), quick);
     if (r[0]?.text) return r[0].text;
   }
   return undefined;

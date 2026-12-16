@@ -22,3 +22,14 @@ package.json#scripts.hook
 package.json#scripts.test:host
 package.json#scripts.test:ui:host
 package.json#scripts.screenshots
+# Share links (git-as-backend) and the starter compliance check: this app has no sync, so no share links.
+src/gacb.ts
+src/gacbKinds.ts
+src/model.ts
+scripts/check-gacb.mjs
+scripts/check-starter.mjs
+package.json#scripts.test:gacb
+package.json#scripts.check:starter
+# Has our native ShareBridge; the check workflow would run the compliance check we skip.
+src-tauri/gen/android/app/src/main/java/eu/mullerwager/findmyfiets/MainActivity.kt
+.github/workflows/check.yml

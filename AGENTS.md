@@ -17,7 +17,7 @@ Find my fiets: one screen, take a photo of where you parked your bike. Built fro
 - The service worker updates itself (`registerSW` in `src/main.tsx`): it checks whenever the app comes to the front and reloads when a new version is ready.
 
 ## Starter updates
-`.starter.json` pins the starter version this app was last synced with (v0.2.2; v0.3.0 exists but adds share links and a compliance check this app does not want). A weekly workflow (`sync-starter.yml`) opens a pull request when a newer starter release exists; `npm run sync:starter` does it by hand (`--dry` to preview). `.starter-ignore` lists what this app skips on purpose: sync, auth, Settings, and the files it keeps its own version of (`vite.config.ts`, `Dialog.tsx`, `ui.tsx`, dependencies). CI (`check.yml`) runs type check, `npm test`, build and `npm run test:ui` on every pull request. Merge only when it is green, then confirm the live site.
+`.starter.json` pins the starter version this app was last synced with (v0.3.2; its share links and compliance check are skipped in `.starter-ignore`, as are our `MainActivity.kt` (native share) and `check.yml`). A weekly workflow (`sync-starter.yml`) opens a pull request when a newer starter release exists; `npm run sync:starter` does it by hand (`--dry` to preview). `.starter-ignore` lists what this app skips on purpose: sync, auth, Settings, and the files it keeps its own version of (`vite.config.ts`, `Dialog.tsx`, `ui.tsx`, dependencies). CI (`check.yml`) runs type check, `npm test`, build and `npm run test:ui` on every pull request. Merge only when it is green, then confirm the live site.
 
 ## Lessons: photos on a phone (found the hard way, 2026-12-16)
 A 12 to 50 MP camera photo was 13 s on a real phone and under 1 s on the Mac. The Mac never showed it. What fixed it:
@@ -29,6 +29,7 @@ A 12 to 50 MP camera photo was 13 s on a real phone and under 1 s on the Mac. Th
 - **The camera app is not your code.** With `<input capture>`, time spent in the camera app and the file handover is outside the page's timers. The status line measures from the tap (kept in `sessionStorage`, since Chrome may reload the page).
 - **Test with realistic files.** A generated 50 MP JPEG, an EXIF-rotated one and a 12 MP QR image are how the resize, orientation and QR paths were checked. The first desktop run always looks fine.
 - **The PWA must update itself.** `registerSW` in `src/main.tsx` checks on focus and reloads. Without it an installed copy kept running old code, and only incognito showed the new build. Show the build number somewhere so you can tell.
+- **The QR scan is the slow part when there is no code**: zxing tries the whole image then up to 9 tiles. Tiles skip the invert/rotate search and stop after 2.5 s (`BUDGET_MS`, `src/qr.ts`). It runs in the worker, so it never delays the photo, but the status line `scan` figure is where the time shows.
 - **QR on the web:** the built-in `BarcodeDetector` can exist and still find nothing, so fall back to zxing-wasm. jsQR found 0 of 23 real rack photos, zxing found 2. Small labels in a downscaled photo are the limit, so scan a decent size (2400 px wide) not the preview.
 
 ## Android app (Tauri shell, added 2026-12-16)
