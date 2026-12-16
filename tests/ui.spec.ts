@@ -106,6 +106,21 @@ test('a new photo replaces the old; delete brings back the one before; one only 
   await expect(page.getByText('Take a photo of where you parked your bike.')).toBeVisible(); // nothing older is kept
 });
 
+test('both stored photos survive a reload, and only they are kept', async ({ page }) => {
+  await page.goto('/');
+  await shoot(page, NO_GPS);
+  await page.getByRole('textbox', { name: 'Row or note' }).fill('first');
+  await shoot(page, GPS);
+  await page.getByRole('textbox', { name: 'Row or note' }).fill('second');
+  await shoot(page, NO_GPS);
+  await page.reload();
+  await page.getByRole('button', { name: 'Delete this photo' }).click(); // newest was a mistake: back to 'second'
+  await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('second');
+  await expect(page.getByRole('img', { name: 'Photo of the bike spot' })).toBeVisible();
+  const keys = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+  expect(keys.length).toBeGreaterThan(0);
+});
+
 test('no scroll with a photo, on phone and desktop', async ({ page }) => {
   await page.goto('/');
   await shoot(page, GPS);

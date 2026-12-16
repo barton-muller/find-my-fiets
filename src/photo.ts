@@ -2,8 +2,9 @@ let worker: Worker | undefined;
 const scanInWorker = (file: File) => new Promise<string | undefined>((ok, no) => {
   worker ??= new Worker(new URL('./qrWorker.ts', import.meta.url), { type: 'module' });
   const w = worker;
-  w.onmessage = (e: MessageEvent<{ text?: string; error?: string }>) => (e.data.error ? no(new Error(e.data.error)) : ok(e.data.text));
-  w.onerror = (e) => no(new Error(e.message || 'scan worker failed'));
+  const done = () => { w.terminate(); if (worker === w) worker = undefined; }; // frees the decoder's memory between photos
+  w.onmessage = (e: MessageEvent<{ text?: string; error?: string }>) => { done(); if (e.data.error) no(new Error(e.data.error)); else ok(e.data.text); };
+  w.onerror = (e) => { done(); no(new Error(e.message || 'scan worker failed')); };
   w.postMessage({ file });
 });
 

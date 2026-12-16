@@ -1,14 +1,50 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { get, set } from './storage';
+import { del, get, set } from './storage';
 import { remove as dropCur, take, withScan, type Spot, type State } from './spot';
 
-// Local only: the current spot and one previous one live in IndexedDB (photos as Blobs).
+// Local only: the current spot and one previous one live in IndexedDB. Each is stored as a small record plus its photo as raw bytes
+// under its own key, so a new photo or an edit writes only what changed (never both photos, never a Blob object).
+type Meta = Omit<Spot, 'photo'>;
+const SLOTS = ['cur', 'prev'] as const;
+const photoKey = (at: number) => `photo-${at}`;
+
+async function load(): Promise<State> {
+  const out: State = {};
+  for (const k of SLOTS) {
+    const m = await get<Meta>(k);
+    const bytes = m && (await get<ArrayBuffer>(photoKey(m.at)));
+    if (m && bytes) out[k] = { ...m, photo: new Blob([bytes], { type: 'image/jpeg' }) };
+  }
+  return out;
+}
+
+async function save(old: State, next: State) {
+  for (const k of SLOTS) {
+    const n = next[k];
+    if (n === old[k]) continue;
+    if (!n) { await del(k); continue; }
+    const { photo, ...meta } = n;
+    if (!SLOTS.some((s) => old[s]?.at === n.at)) await set(photoKey(n.at), await photo.arrayBuffer()); // a new photo
+    await set(k, meta);
+  }
+  for (const k of SLOTS) { // photos no longer used by either slot
+    const o = old[k];
+    if (o && !SLOTS.some((s) => next[s]?.at === o.at)) await del(photoKey(o.at));
+  }
+}
+
 export function useSpots() {
   const [state, setState] = useState<State>({});
   const [ready, setReady] = useState(false);
   const ref = useRef<State>({});
-  const commit = useCallback((next: State) => { ref.current = next; setState(next); return set('state', next); }, []);
-  useEffect(() => { void get<State>('state').then((s) => { if (s) { ref.current = s; setState(s); } setReady(true); }); }, []);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const commit = useCallback((next: State) => {
+    const old = ref.current;
+    ref.current = next;
+    setState(next);
+    return (queue.current = queue.current.then(() => save(old, next)).catch(() => {})); // writes run one after the other
+  }, []);
+  useEffect(() => { void load().then((s) => { ref.current = s; setState(s); setReady(true); }); }, []);
   return {
     ready, state,
     add: (spot: Spot) => commit(take(ref.current, spot)), // resolves once the photo is written to the device
