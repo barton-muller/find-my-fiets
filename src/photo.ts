@@ -1,7 +1,9 @@
-export interface Shot { data: string; lat?: number; lon?: number }
+import { scanQr } from './qr';
+
+export interface Shot { photo: Blob; lat?: number; lon?: number; qr: Promise<string | undefined> }
 const MAX = 1600;
 
-// Reads the GPS position from the camera file first: the canvas resize below drops all EXIF data.
+// Reads GPS from the camera file first (the resize below drops all EXIF data) and scans the full-size image for a QR code.
 export async function readShot(file: File): Promise<Shot> {
   const gps = await import('exifr/dist/lite.esm.mjs').then((m) => m.default.gps(file)).catch(() => undefined); // loaded on first photo
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -10,10 +12,7 @@ export async function readShot(file: File): Promise<Shot> {
   c.width = Math.round(bmp.width * k);
   c.height = Math.round(bmp.height * k);
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close();
-  const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Could not encode the photo'))), 'image/jpeg', 0.8));
-  const data = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
-  return { data, lat: gps?.latitude, lon: gps?.longitude };
+  const photo = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Could not encode the photo'))), 'image/jpeg', 0.8));
+  const qr = scanQr(bmp).finally(() => bmp.close());
+  return { photo, lat: gps?.latitude, lon: gps?.longitude, qr };
 }
-
-export const dataToFile = async (data: string, name: string) => new File([await (await fetch(data)).blob()], name, { type: 'image/jpeg' });

@@ -2,16 +2,14 @@
 
 `CLAUDE.md` is a symlink to this file.
 
-Waar is mijn fiets: photo of where you parked your bike, kept in the user's own git repo. Built from `md3-git-app-starter` (React 19, TypeScript, Vite, mtrl, git-as-backend).
+Find my fiets: one screen, take a photo of where you parked your bike. Built from `md3-git-app-starter` (React 19, TypeScript, Vite, mtrl), then stripped of sync and settings. Local only, no backend.
 
 ## Commands
-- `npm run dev`, `npm run build`, `npm test` (model, sync and share-text checks, Node), `npm run test:ui` (Playwright, phone and desktop), `npm run test:host` (needs `gitea-up` from `~/dev/appdev/env`).
+- `npm run dev`, `npm run build`, `npm test` (pure checks in Node), `npm run test:ui` (Playwright, phone and desktop).
 
-## Data
-- `spots` (`at`, `row`, `note`, optional `lat`/`lon`) and `photos` (`data`: JPEG data URL, same id as its spot). Photos are downscaled to 1600 px; GPS is read from EXIF before that (`src/photo.ts`).
-- All changes go through `put` and `remove` from `useStore()`. Deletes are tombstones.
-- `src/spot.ts` is pure (share text, Google Maps link) so `npm test` covers it.
-
-## Open
-- QR scanning is a disabled stub until the user has sample codes. Decoded text should fill the "Row or code" box.
-- The repo has no GitHub remote yet.
+## Behaviour
+- No header, no navigation, never scrolls (`.screen` is 100dvh). Photo with time and coordinates on top, row field over the bottom of the photo, buttons Map / Note / Share / Delete, photo button at the bottom.
+- State is `{ cur, prev }` in IndexedDB (`src/useSpots.ts`, rules in `src/spot.ts`). A new photo pushes `cur` to `prev` and drops the old `prev`. Delete restores `prev`.
+- `src/photo.ts` reads EXIF GPS, downsizes to 1600 px, and scans the full-size image for a QR code (`src/qr.ts`): built-in BarcodeDetector if it supports QR, else zxing-wasm loaded lazily (wasm is cached at runtime, not precached). A scan fills the row only if it is still empty.
+- Share is `navigator.share` with the photo file and text. Map is Leaflet + OpenStreetMap in a dialog.
+- Test fixtures in `tests/fixtures/`: two real rack photos with QR labels (`rack-qr*.jpg`), and two generated ones with and without EXIF GPS.

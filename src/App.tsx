@@ -1,56 +1,94 @@
-import { useEffect, useState } from 'react';
-import { AppShell, type ShellView } from './AppShell';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BRAND } from './brand';
+import { Dialog } from './Dialog';
 import { icon } from './icons';
-import { useStore } from './store';
-import { configured } from './sync';
+import { MapView } from './MapView';
+import { readShot } from './photo';
+import { coords, hasGps, mapsUrl, shareText, when } from './spot';
 import { Ico } from './ui';
-import { History } from './views/History';
-import { Settings } from './views/Settings';
-import { SpotView } from './views/Spot';
+import { useSpots } from './useSpots';
 
-const IDS = ['spot', 'history', 'settings'] as const;
-type View = (typeof IDS)[number];
-const TITLES: Record<View, string> = { spot: 'Bike spot', history: 'History', settings: 'Settings' };
-const read = (): View => { const h = location.hash.replace(/^#\/?/, '') as View; return IDS.includes(h) ? h : 'spot'; };
-
+// One screen, no scrolling: the photo with the row field and time over it, a row of small buttons, and the photo button at the bottom.
 export function App() {
-  const [view, setView] = useState<View>(read);
-  const [selected, setSelected] = useState<string | null>(null);
-  const { ready, status, undo, redo, canUndo, canRedo, sync, cfg } = useStore();
-  useEffect(() => {
-    const on = () => setView(read());
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
-  }, []);
-  // A sign-in that returns to this page rewrites the address without a hashchange: read it again once the start is done.
-  useEffect(() => { if (ready) setView(read()); }, [ready]);
-  useEffect(() => { document.title = `${TITLES[view]} - ${BRAND.name}`; }, [view]);
+  const { ready, state, add, del, edit, scanned } = useSpots();
+  const file = useRef<HTMLInputElement>(null);
+  const [dialog, setDialog] = useState<'map' | 'note' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const spot = state.cur;
+  const url = useMemo(() => (spot ? URL.createObjectURL(spot.photo) : undefined), [spot?.photo]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  useEffect(() => { document.title = BRAND.name; }, []);
   if (!ready) return null;
 
-  const go = (v: View) => { setView(v); location.hash = `#/${v}`; };
-  const views: ShellView[] = [
-    { id: 'spot', label: 'Spot', icon: icon('directions_bike') },
-    { id: 'history', label: 'History', icon: icon('history') },
-    { id: 'settings', label: 'Settings', icon: icon('settings'), badge: configured(cfg) ? 0 : 1 },
-  ];
-  const cloud = { off: ['cloud_off', configured(cfg) ? 'Not synced' : 'Set up sync'], idle: ['cloud_done', 'Synced'], syncing: ['sync', 'Syncing'], error: ['sync_problem', 'Sync failed'] }[status];
-  const actions = (
-    <>
-      <button className={`sync ${status}`} onClick={() => (status === 'off' ? go('settings') : void sync())} aria-label={`${cloud[1]}. ${status === 'off' ? 'Open settings' : 'Sync now'}`}>
-        <Ico n={cloud[0]} />{cloud[1]}
-      </button>
-      <m-icon-button aria-label="Undo" icon={icon('undo')} disabled={canUndo ? undefined : true} onClick={undo} />
-      <m-icon-button aria-label="Redo" icon={icon('redo')} disabled={canRedo ? undefined : true} onClick={redo} />
-    </>
-  );
+  const take = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true); setMsg('');
+    try {
+      const shot = await readShot(f);
+      const at = Date.now();
+      add({ at, row: '', note: '', qr: false, lat: shot.lat, lon: shot.lon, photo: shot.photo });
+      void shot.qr.then((text) => { if (text) scanned(at, text); }); // fills the row when a code is found
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not read the photo'); }
+    setBusy(false);
+    if (file.current) file.current.value = '';
+  };
+
+  const share = async () => {
+    if (!spot) return;
+    const text = shareText(spot);
+    try {
+      const files = [new File([spot.photo], 'bike-spot.jpg', { type: 'image/jpeg' })];
+      if (navigator.canShare?.({ files })) await navigator.share({ files, text });
+      else if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); setMsg('Sharing is not available here. Message copied.'); }
+    } catch (e) { if ((e as Error).name !== 'AbortError') setMsg('Could not open the share sheet.'); }
+  };
 
   return (
-    <AppShell views={views} active={view} onChange={(v) => go(v as View)} title={TITLES[view]} actions={actions}
-      variant={new URLSearchParams(location.search).get('bar') === 'pill' ? 'pill' : 'bar'}>
-      {view === 'spot' && <SpotView selected={selected} onSelect={setSelected} />}
-      {view === 'history' && <History onPick={(id) => { setSelected(id); go('spot'); }} />}
-      {view === 'settings' && <Settings />}
-    </AppShell>
+    <div className="screen">
+      <input ref={file} type="file" accept="image/*" capture="environment" hidden aria-label="Camera" onChange={(e) => void take(e.target.files?.[0])} />
+      <div className="stage">
+        {!spot && (
+          <section className="empty">
+            <Ico n="directions_bike" className="empty-icon" />
+            <h1>{BRAND.name}</h1>
+            <p>{BRAND.tagline}</p>
+          </section>
+        )}
+        {spot && (
+          <>
+            <img className="shot" src={url} alt="Photo of the bike spot" />
+            <p className="meta">{when(spot.at)}{hasGps(spot) && ` · ${coords(spot)}`}</p>
+            <label className="rowfield">
+              {spot.qr && <Ico n="qr_code" className="qr-ico" />}
+              <input aria-label="Row or code" placeholder="Row or code" value={spot.row} onChange={(e) => edit({ row: e.target.value })} />
+            </label>
+          </>
+        )}
+      </div>
+      {msg && <p className="msg" role="status">{msg}</p>}
+      {spot && (
+        <div className="small-row">
+          {hasGps(spot) && <m-button variant="tonal" onClick={() => setDialog('map')}><Ico n="map" />Map</m-button>}
+          <m-button variant={spot.note ? 'filled' : 'tonal'} onClick={() => setDialog('note')}><Ico n="edit_note" />Note</m-button>
+          <m-button variant="tonal" onClick={() => void share()}><Ico n="share" />Share</m-button>
+          <m-icon-button aria-label="Delete this photo" icon={icon('delete')} onClick={() => { del(); setMsg(''); }} />
+        </div>
+      )}
+      <button className="take-btn" disabled={busy} onClick={() => file.current?.click()}><Ico n="photo_camera" />{busy ? 'Saving...' : 'Take photo'}</button>
+
+      <Dialog open={dialog === 'map'} title="Map" onClose={() => setDialog(null)} actions={<m-button variant="text" onClick={() => setDialog(null)}>Close</m-button>}>
+        {spot && hasGps(spot) && (
+          <>
+            <MapView lat={spot.lat} lon={spot.lon} />
+            <p className="line"><a href={mapsUrl(spot)} target="_blank" rel="noreferrer">Open in Google Maps</a></p>
+          </>
+        )}
+      </Dialog>
+      <Dialog open={dialog === 'note'} title="Note" onClose={() => setDialog(null)} actions={<m-button variant="filled" onClick={() => setDialog(null)}>Done</m-button>}>
+        <textarea className="note-input" aria-label="Note" autoFocus value={spot?.note ?? ''} onChange={(e) => edit({ note: e.target.value })} />
+      </Dialog>
+    </div>
   );
 }

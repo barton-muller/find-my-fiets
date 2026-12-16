@@ -1,26 +1,22 @@
-import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'node:child_process';
-import { BRAND } from './src/brand';
+import { BRAND } from './src/brand.ts';
 
 const build = (() => {
   try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'dev'; }
 })();
 
-// Content Security Policy as a meta tag (GitHub Pages cannot set headers). Scripts only from this site, connections only to the
-// git hosts and the relay, so a script injected through repo data can neither load code nor send a token elsewhere.
+// Content Security Policy as a meta tag (GitHub Pages cannot set headers). Scripts only from this site (wasm for the QR fallback),
+// no connections out except this site, map tiles from OpenStreetMap.
 const csp = (): Plugin => {
-  const env = loadEnv('production', process.cwd(), 'VITE_');
-  const relay = env.VITE_GH_RELAY || BRAND.auth.relay;
-  // Other git servers people may connect with a token (a self-hosted Forgejo or Gitea): VITE_CSP_CONNECT="https://git.example.org https://other.example"
-  const extra = (env.VITE_CSP_CONNECT || '').split(/\s+/).filter((h) => /^https:\/\/[\w.-]+(:\d+)?$/.test(h)).map((h) => ` ${h}`).join('');
   const policy = [
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://tile.openstreetmap.org",
-    `connect-src 'self' https://api.github.com https://gitlab.com https://codeberg.org ${new URL(relay).origin}${extra}`,
+    "connect-src 'self' blob: data:",
     "font-src 'self' data:",
     "worker-src 'self'",
     "manifest-src 'self'",
@@ -58,7 +54,8 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'] },
+      // The QR fallback wasm (1 MB) is not part of the install: it is cached the first time a device without BarcodeDetector needs it.
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'], runtimeCaching: [{ urlPattern: /\.wasm$/, handler: 'CacheFirst', options: { cacheName: 'wasm' } }] },
     }),
   ],
 });
