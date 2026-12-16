@@ -10,7 +10,9 @@
     "test": "node scripts/check.mjs",
     "usage": "uv run --project tools/usage-tracker usage-tracker report --project \"${npm_package_name}\"",
     "badge": "uv run --project tools/usage-tracker usage-tracker badge \"${npm_package_name}\" --out .usage-badge",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "sync:starter": "node scripts/sync-starter.mjs",
+    "rename": "node scripts/rename.mjs"
   },
   "dependencies": {
     "exifr": "^7.1.3",
