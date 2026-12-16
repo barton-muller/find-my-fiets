@@ -19,6 +19,13 @@ const sinceTap = (): { secs: string; reloaded: boolean } | undefined => {
   } catch { return undefined; }
 };
 
+const toBase64 = (b: Blob) => new Promise<string>((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(',')[1] ?? '');
+  r.onerror = () => no(r.error);
+  r.readAsDataURL(b);
+});
+
 export function App() {
   const { ready, state, add, del, edit, scanned } = useSpots();
   const file = useRef<HTMLInputElement>(null);
@@ -59,6 +66,8 @@ export function App() {
     if (!spot) return;
     const text = shareText(spot);
     try {
+      const android = (window as unknown as { AndroidShare?: { share(text: string, jpegBase64: string): void } }).AndroidShare;
+      if (android) { android.share(text, await toBase64(spot.photo)); return; } // the Android app: the WebView has no navigator.share
       const files = [new File([spot.photo], 'bike-spot.jpg', { type: 'image/jpeg' })];
       if (navigator.canShare?.({ files })) await navigator.share({ files, text });
       else if (navigator.share) await navigator.share({ text });

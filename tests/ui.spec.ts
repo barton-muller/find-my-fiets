@@ -92,6 +92,22 @@ test('share uses the device share sheet with the photo and text', async ({ page 
   expect(shared.text).toContain('maps?q=52.011600,4.357100');
 });
 
+test('in the Android app, Share calls the native bridge with the text and the photo', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).shared = null;
+    (window as any).AndroidShare = { share: (text: string, b64: string) => { (window as any).shared = { text, bytes: atob(b64).length, head: atob(b64).slice(0, 2).charCodeAt(0) }; } };
+  });
+  await page.goto('/');
+  await shoot(page, GPS);
+  await page.getByRole('textbox', { name: 'Row or note' }).fill('D4');
+  await page.getByRole('button', { name: 'Share' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).shared)).toBeTruthy();
+  const shared = await page.evaluate(() => (window as any).shared);
+  expect(shared.text).toContain('D4\nParked');
+  expect(shared.bytes).toBeGreaterThan(1000);
+  expect(shared.head).toBe(0xff); // a JPEG
+});
+
 test('a new photo replaces the old; delete brings back the one before; one only is kept', async ({ page }) => {
   await page.goto('/');
   const img = page.getByRole('img', { name: 'Photo of the bike spot' });
