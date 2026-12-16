@@ -108,17 +108,24 @@ test('a new photo replaces the old; delete brings back the one before; one only 
 
 test('both stored photos survive a reload, and only they are kept', async ({ page }) => {
   await page.goto('/');
+  const map = page.getByRole('button', { name: 'Map' });
   await shoot(page, NO_GPS);
+  await expect(map).toBeDisabled(); // the photo has arrived (no GPS)
   await page.getByRole('textbox', { name: 'Row or note' }).fill('first');
   await shoot(page, GPS);
+  await expect(map).toBeEnabled(); // the second one has arrived
   await page.getByRole('textbox', { name: 'Row or note' }).fill('second');
   await shoot(page, NO_GPS);
+  await expect(map).toBeDisabled();
+  await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('');
+  await expect(page.getByText(/saved [\d.]+ s/)).toBeVisible(); // written to the device
   await page.reload();
-  await page.getByRole('button', { name: 'Delete this photo' }).click(); // newest was a mistake: back to 'second'
+  await page.getByRole('button', { name: 'Delete this photo' }).click(); // newest was a mistake
   await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('second');
+  await expect(map).toBeEnabled();
   await expect(page.getByRole('img', { name: 'Photo of the bike spot' })).toBeVisible();
-  const keys = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
-  expect(keys.length).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Delete this photo' }).click(); // nothing older than 'second' is kept
+  await expect(page.getByText('Take a photo of where you parked your bike.')).toBeVisible();
 });
 
 test('no scroll with a photo, on phone and desktop', async ({ page }) => {
