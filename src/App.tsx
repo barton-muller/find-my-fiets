@@ -3,7 +3,7 @@ import { BRAND } from './brand';
 import { Dialog } from './Dialog';
 import { icon } from './icons';
 import { MapView } from './MapView';
-import { readShot } from './photo';
+import { currentPosition, readShot } from './photo';
 import { hasGps, mapsUrl, shareText, when } from './spot';
 import { Ico } from './ui';
 import { useSpots } from './useSpots';
@@ -27,7 +27,8 @@ const toBase64 = (b: Blob) => new Promise<string>((ok, no) => {
 });
 
 export function App() {
-  const { ready, state, add, del, edit, scanned } = useSpots();
+  const { ready, state, add, del, edit, scanned, located } = useSpots();
+  const fix = useRef<ReturnType<typeof currentPosition> | null>(null); // the phone's position from when the photo button was tapped
   const file = useRef<HTMLInputElement>(null);
   const [map, setMap] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -51,10 +52,14 @@ export function App() {
       const prep = secs();
       await add({ at, row: '', qr: false, lat: shot.lat, lon: shot.lon, photo: shot.photo });
       const saved = secs(); // photo prepared, then written to the device
+      // No GPS in the photo itself: use the phone's position from the tap (waiting up to 4 s for it, without holding anything else up). If the page was reloaded while the camera was open there is no tap fix: ask now.
+      const pos = shot.lat !== undefined ? undefined : (fix.current ?? currentPosition());
+      void pos?.then((p) => { if (p) void located(at, p); }); // a slow fix still lands, after the status line has stopped waiting
+      const where: Promise<string> = pos ? Promise.race([pos.then((p) => (p ? 'phone' : 'none')), new Promise<string>((r) => setTimeout(() => r('none'), 4000))]) : Promise.resolve('photo');
       setScan('Looking for a QR code...');
       shot.qr.then(
         // Timings: photo = from the camera returning the file to the photo on screen, scan = until the scan finished.
-        (text) => { if (text) scanned(at, text); setScan(`QR ${text ? 'found' : 'none'}. Camera ${cam ? `${cam.secs} s${cam.reloaded ? ' (page reloaded)' : ''}` : '?'}. Photo ${prep} s, saved ${saved} s, scan ${secs()} s. Build ${__BUILD__}`); setTimeout(() => setScan(''), 6000); },
+        async (text) => { if (text) scanned(at, text); const gps = await where; setScan(`QR ${text ? 'found' : 'none'}. Camera ${cam ? `${cam.secs} s${cam.reloaded ? ' (page reloaded)' : ''}` : '?'}. Photo ${prep} s, saved ${saved} s, scan ${secs()} s. GPS ${gps}. Build ${__BUILD__}`); setTimeout(() => setScan(''), 6000); },
         (e) => setScan(`QR scan failed: ${e instanceof Error ? e.message : e}. Photo ${prep} s. Build ${__BUILD__}`),
       );
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not read the photo'); }
@@ -106,7 +111,7 @@ export function App() {
           <m-icon-button aria-label="Delete this photo" icon={icon('delete')} onClick={() => { del(); setMsg(''); setScan(''); }} />
         </div>
       )}
-      <button className="take-btn" disabled={busy} onClick={() => { tapped(); file.current?.click(); }}><Ico n="photo_camera" />{busy ? 'Saving...' : 'Take photo'}</button>
+      <button className="take-btn" disabled={busy} onClick={() => { tapped(); fix.current = currentPosition(); file.current?.click(); }}><Ico n="photo_camera" />{busy ? 'Saving...' : 'Take photo'}</button>
 
       <Dialog open={map} title="Map" onClose={() => setMap(false)} actions={<m-button variant="text" onClick={() => setMap(false)}>Close</m-button>}>
         {spot && hasGps(spot) && (
