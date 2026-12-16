@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import 'mtrl/styles/base';
 import 'mtrl/themes/forest';
 import { defineButton, defineDialog, defineIconButton } from 'mtrl/elements';
@@ -22,3 +23,9 @@ applyMode();
 dark.addEventListener('change', applyMode);
 
 createRoot(document.getElementById('root')!).render(<App />);
+
+// Installed copies update themselves: check for a new version whenever the app comes back to the front, and reload once it is ready.
+registerSW({
+  immediate: true,
+  onRegisteredSW: (_url, reg) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void reg?.update(); }); },
+});
