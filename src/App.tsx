@@ -25,14 +25,18 @@ export function App() {
   const take = async (f: File | undefined) => {
     if (!f) return;
     setBusy(true); setMsg(''); setScan('');
+    const t0 = performance.now();
+    const secs = () => ((performance.now() - t0) / 1000).toFixed(1);
     try {
       const shot = await readShot(f);
       const at = Date.now();
+      const prep = secs();
       add({ at, row: '', qr: false, lat: shot.lat, lon: shot.lon, photo: shot.photo });
       setScan('Looking for a QR code...');
       shot.qr.then(
-        (text) => { if (text) { scanned(at, text); setScan(''); } else { setScan('No QR code found'); setTimeout(() => setScan(''), 3000); } },
-        (e) => setScan(`QR scan failed: ${e instanceof Error ? e.message : e}`),
+        // Timings: photo = from the camera returning the file to the photo on screen, scan = until the scan finished.
+        (text) => { if (text) scanned(at, text); setScan(`QR ${text ? 'found' : 'none'}. Photo ${prep} s, scan ${secs()} s`); setTimeout(() => setScan(''), 6000); },
+        (e) => setScan(`QR scan failed: ${e instanceof Error ? e.message : e}. Photo ${prep} s`),
       );
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not read the photo'); }
     setBusy(false);

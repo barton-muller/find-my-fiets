@@ -33,6 +33,7 @@ const csp = (): Plugin => {
 
 export default defineConfig({
   base: './',
+  worker: { format: 'es' }, // the QR worker loads the zxing code on demand
   define: { __BUILD__: JSON.stringify(build) },
   plugins: [
     react(),
