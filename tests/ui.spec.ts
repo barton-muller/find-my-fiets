@@ -62,7 +62,7 @@ test('a photo without a QR code leaves the row empty and says so', async ({ page
   await page.goto('/');
   await shoot(page, NO_GPS);
   await expect(page.getByRole('img', { name: 'Photo of the bike spot' })).toBeVisible();
-  await expect(page.getByText(/QR none\. Camera (\?|[\d.]+ s)\. Photo [\d.]+ s, saved [\d.]+ s, scan [\d.]+ s\. GPS \w+\. Build \w+/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/QR none\. Camera (\?|[\d.]+ s)\. Photo [\d.]+ s, saved [\d.]+ s, scan [\d.]+ s\. GPS [\w ()]+\. Build \w+/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('');
 });
 

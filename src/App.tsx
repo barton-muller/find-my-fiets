@@ -3,7 +3,7 @@ import { BRAND } from './brand';
 import { Dialog } from './Dialog';
 import { icon } from './icons';
 import { MapView } from './MapView';
-import { currentPosition, readShot } from './photo';
+import { currentPosition, gpsWhy, readShot } from './photo';
 import { hasGps, mapsUrl, shareText, when } from './spot';
 import { Ico } from './ui';
 import { useSpots } from './useSpots';
@@ -55,7 +55,7 @@ export function App() {
       // No GPS in the photo itself: use the phone's position from the tap (waiting up to 4 s for it, without holding anything else up). If the page was reloaded while the camera was open there is no tap fix: ask now.
       const pos = shot.lat !== undefined ? undefined : (fix.current ?? currentPosition());
       void pos?.then((p) => { if (p) void located(at, p); }); // a slow fix still lands, after the status line has stopped waiting
-      const where: Promise<string> = pos ? Promise.race([pos.then((p) => (p ? 'phone' : 'none')), new Promise<string>((r) => setTimeout(() => r('none'), 4000))]) : Promise.resolve('photo');
+      const where: Promise<string> = pos ? Promise.race([pos.then((p) => (p ? 'phone' : `none (${gpsWhy || 'unknown'})`)), new Promise<string>((r) => setTimeout(() => r('none (still waiting)'), 4000))]) : Promise.resolve('photo');
       setScan('Looking for a QR code...');
       shot.qr.then(
         // Timings: photo = from the camera returning the file to the photo on screen, scan = until the scan finished.

@@ -1,8 +1,11 @@
 // The phone's current position, or undefined (no permission, no signal, no support). Start it when the photo button is tapped so the
 // fix is ready by the time the camera app returns.
+// Why the last request found nothing, shown in the status line: denied (permission off), unavailable (no location service, e.g. Brave desktop without Google location), timeout.
+export let gpsWhy = '';
 export const currentPosition = () => new Promise<{ lat: number; lon: number } | undefined>((ok) => {
-  if (!navigator.geolocation) return ok(undefined);
-  navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lon: p.coords.longitude }), () => ok(undefined), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  gpsWhy = '';
+  if (!navigator.geolocation) { gpsWhy = 'not supported'; return ok(undefined); }
+  navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lon: p.coords.longitude }), (e) => { gpsWhy = ['', 'denied', 'unavailable', 'timeout'][e.code] || 'error'; ok(undefined); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 });
 
 let worker: Worker | undefined;
