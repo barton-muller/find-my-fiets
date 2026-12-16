@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { del, get, set } from './storage';
-import { remove as dropCur, take, withScan, type Spot, type State } from './spot';
+import { remove as dropCur, take, withLocation, withScan, type Spot, type State } from './spot';
 
 // Local only: the current spot and one previous one live in IndexedDB. Each is stored as a small record plus its photo as raw bytes
 // under its own key, so a new photo or an edit writes only what changed (never both photos, never a Blob object).
@@ -51,5 +51,6 @@ export function useSpots() {
     del: () => commit(dropCur(ref.current)),
     edit: (patch: Pick<Spot, 'row'>) => ref.current.cur && commit({ ...ref.current, cur: { ...ref.current.cur, ...patch, qr: false } }),
     scanned: (at: number, text: string) => commit(withScan(ref.current, at, text)),
+    located: (at: number, pos: { lat: number; lon: number }) => commit(withLocation(ref.current, at, pos)),
   };
 }

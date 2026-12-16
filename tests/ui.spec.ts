@@ -8,6 +8,11 @@ const QR = 'tests/fixtures/rack-qr.jpg'; // real rack label, QR text "Delft-15aL
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const stubTiles = (page: Page) => page.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
 const shoot = (page: Page, file: string) => page.locator('input[type=file]').setInputFiles(file);
+// Through the photo button, like a person: the phone's position is requested at the tap.
+const tapShoot = async (page: Page, file: string) => {
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Take photo' }).click()]);
+  await chooser.setFiles(file);
+};
 const noScroll = async (page: Page) => {
   const d = await page.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, y: document.documentElement.scrollHeight - innerHeight, bottom: document.querySelector('.take-btn')!.getBoundingClientRect().bottom - innerHeight }));
   expect(d.x).toBeLessThanOrEqual(0);
@@ -57,7 +62,7 @@ test('a photo without a QR code leaves the row empty and says so', async ({ page
   await page.goto('/');
   await shoot(page, NO_GPS);
   await expect(page.getByRole('img', { name: 'Photo of the bike spot' })).toBeVisible();
-  await expect(page.getByText(/QR none\. Camera (\?|[\d.]+ s)\. Photo [\d.]+ s, saved [\d.]+ s, scan [\d.]+ s\. Build \w+/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/QR none\. Camera (\?|[\d.]+ s)\. Photo [\d.]+ s, saved [\d.]+ s, scan [\d.]+ s\. GPS \w+\. Build \w+/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('');
 });
 
@@ -74,6 +79,31 @@ test('GPS photo: Map opens a dialog with the map and a full-width Google Maps bu
   const [l, m] = await Promise.all([link.boundingBox(), page.locator('.map').boundingBox()]);
   expect(Math.abs(l!.width - m!.width)).toBeLessThan(2); // same width as the map
   expect(l!.y).toBeGreaterThan(m!.y + m!.height - 1); // under it
+});
+
+test.describe('GPS from the phone when the photo has none', () => {
+  test.use({ geolocation: { latitude: 52.0116, longitude: 4.3571 }, permissions: ['geolocation'] });
+  test('photo without GPS gets the phone position, Map opens', async ({ page }) => {
+    await stubTiles(page);
+    await page.goto('/');
+    await tapShoot(page, NO_GPS);
+    await expect(page.getByRole('button', { name: 'Map' })).toBeEnabled({ timeout: 10_000 });
+    await expect(page.getByText(/GPS phone/)).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Map' }).click();
+    await expect(page.getByRole('link', { name: 'Open in Google Maps' })).toHaveAttribute('href', /maps\?q=52\.011600,4\.357100/);
+  });
+  test('a photo that has GPS keeps its own position', async ({ page }) => {
+    await page.goto('/');
+    await tapShoot(page, GPS);
+    await expect(page.getByText(/GPS photo/)).toBeVisible({ timeout: 30_000 });
+  });
+});
+
+test('no permission and no GPS in the photo: Map stays faded', async ({ page }) => {
+  await page.goto('/');
+  await shoot(page, NO_GPS);
+  await expect(page.getByText(/GPS none/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Map' })).toBeDisabled();
 });
 
 test('share uses the device share sheet with the photo and text', async ({ page }) => {

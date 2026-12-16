@@ -9,6 +9,11 @@ export const remove = (s: State): State => ({ cur: s.prev });
 export const withScan = (s: State, at: number, text: string): State =>
   s.cur && s.cur.at === at && !s.cur.row ? { ...s, cur: { ...s.cur, row: text, qr: true } } : s;
 
+// The phone's own position, taken when the photo button was tapped, fills in a photo that carries no GPS data (many camera apps do
+// not tag location). It never replaces a position read from the photo, and only applies to the photo it was taken for.
+export const withLocation = (s: State, at: number, pos: { lat: number; lon: number }): State =>
+  s.cur && s.cur.at === at && !hasGps(s.cur) ? { ...s, cur: { ...s.cur, lat: pos.lat, lon: pos.lon } } : s;
+
 export const hasGps = (s: Pick<Spot, 'lat' | 'lon'>): s is { lat: number; lon: number } =>
   typeof s.lat === 'number' && typeof s.lon === 'number' && Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180;
 

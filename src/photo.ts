@@ -1,3 +1,10 @@
+// The phone's current position, or undefined (no permission, no signal, no support). Start it when the photo button is tapped so the
+// fix is ready by the time the camera app returns.
+export const currentPosition = () => new Promise<{ lat: number; lon: number } | undefined>((ok) => {
+  if (!navigator.geolocation) return ok(undefined);
+  navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lon: p.coords.longitude }), () => ok(undefined), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+});
+
 let worker: Worker | undefined;
 const scanInWorker = (file: File) => new Promise<string | undefined>((ok, no) => {
   worker ??= new Worker(new URL('./qrWorker.ts', import.meta.url), { type: 'module' });
