@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Photo timing</title>
+<style>body{font-family:system-ui,sans-serif;margin:16px}button,label.b{display:block;margin:8px 0;padding:14px;border:0;border-radius:12px;background:#3f4f2f;color:#fff;font-size:16px;text-align:center}pre{white-space:pre-wrap;font-size:13px}</style>
+</head>
+<body>
+<h1>Photo timing</h1>
+<p>Times each step on one photo. Pick a photo from the gallery, or take one. Then send the result.</p>
+<label class="b">Choose a photo from the gallery<input id="pick" type="file" accept="image/*" hidden /></label>
+<label class="b">Take a photo with the camera<input id="cam" type="file" accept="image/*" capture="environment" hidden /></label>
+<pre id="out">Waiting for a photo.</pre>
+<script type="module" src="/src/bench.ts"></script>
+</body>
+</html>

@@ -33,6 +33,7 @@ const csp = (): Plugin => {
 
 export default defineConfig({
   base: './',
+  build: { rollupOptions: { input: { main: 'index.html', bench: 'bench.html' } } },
   worker: { format: 'es' }, // the QR worker loads the zxing code on demand
   define: { __BUILD__: JSON.stringify(build) },
   plugins: [
