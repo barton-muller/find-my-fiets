@@ -9,6 +9,16 @@ import { Ico } from './ui';
 import { useSpots } from './useSpots';
 
 // One screen, no scrolling: the photo with the time and the row field over it, a row of small buttons, and the photo button at the bottom.
+// When the photo button was tapped, kept in sessionStorage because Chrome may reload the page while the camera app is open.
+const TAP = 'findmyfiets-tap';
+const tapped = () => { try { sessionStorage.setItem(TAP, String(Date.now())); } catch { /* optional */ } };
+const sinceTap = (): { secs: string; reloaded: boolean } | undefined => {
+  try {
+    const t = Number(sessionStorage.getItem(TAP));
+    return t ? { secs: ((Date.now() - t) / 1000).toFixed(1), reloaded: performance.timeOrigin > t } : undefined;
+  } catch { return undefined; }
+};
+
 export function App() {
   const { ready, state, add, del, edit, scanned } = useSpots();
   const file = useRef<HTMLInputElement>(null);
@@ -25,6 +35,7 @@ export function App() {
   const take = async (f: File | undefined) => {
     if (!f) return;
     setBusy(true); setMsg(''); setScan('');
+    const cam = sinceTap(); // time since the tap, which includes the camera app and the file handover
     const t0 = performance.now();
     const secs = () => ((performance.now() - t0) / 1000).toFixed(1);
     try {
@@ -36,7 +47,7 @@ export function App() {
       setScan('Looking for a QR code...');
       shot.qr.then(
         // Timings: photo = from the camera returning the file to the photo on screen, scan = until the scan finished.
-        (text) => { if (text) scanned(at, text); setScan(`QR ${text ? 'found' : 'none'}. Photo ${prep} s, saved ${saved} s, scan ${secs()} s. Build ${__BUILD__}`); setTimeout(() => setScan(''), 6000); },
+        (text) => { if (text) scanned(at, text); setScan(`QR ${text ? 'found' : 'none'}. Camera ${cam ? `${cam.secs} s${cam.reloaded ? ' (page reloaded)' : ''}` : '?'}. Photo ${prep} s, saved ${saved} s, scan ${secs()} s. Build ${__BUILD__}`); setTimeout(() => setScan(''), 6000); },
         (e) => setScan(`QR scan failed: ${e instanceof Error ? e.message : e}. Photo ${prep} s. Build ${__BUILD__}`),
       );
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not read the photo'); }
@@ -86,7 +97,7 @@ export function App() {
           <m-icon-button aria-label="Delete this photo" icon={icon('delete')} onClick={() => { del(); setMsg(''); setScan(''); }} />
         </div>
       )}
-      <button className="take-btn" disabled={busy} onClick={() => file.current?.click()}><Ico n="photo_camera" />{busy ? 'Saving...' : 'Take photo'}</button>
+      <button className="take-btn" disabled={busy} onClick={() => { tapped(); file.current?.click(); }}><Ico n="photo_camera" />{busy ? 'Saving...' : 'Take photo'}</button>
 
       <Dialog open={map} title="Map" onClose={() => setMap(false)} actions={<m-button variant="text" onClick={() => setMap(false)}>Close</m-button>}>
         {spot && hasGps(spot) && (
