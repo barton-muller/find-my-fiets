@@ -13,7 +13,7 @@ export function useSpots() {
     ready, state,
     add: (spot: Spot) => commit(take(ref.current, spot)),
     del: () => commit(dropCur(ref.current)),
-    edit: (patch: Partial<Pick<Spot, 'row' | 'note'>>) => ref.current.cur && commit({ ...ref.current, cur: { ...ref.current.cur, ...patch, ...('row' in patch ? { qr: false } : {}) } }),
+    edit: (patch: Pick<Spot, 'row'>) => ref.current.cur && commit({ ...ref.current, cur: { ...ref.current.cur, ...patch, qr: false } }),
     scanned: (at: number, text: string) => commit(withScan(ref.current, at, text)),
   };
 }

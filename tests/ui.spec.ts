@@ -20,20 +20,19 @@ test('empty first screen: no header, no navigation, only the photo button', asyn
   await expect(page.getByRole('button', { name: 'Take photo' })).toBeVisible();
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /History|Settings|Sync/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Map' })).toHaveCount(0);
   await noScroll(page);
 });
 
-test('photo shows with time on top and survives reload; no Map button without GPS', async ({ page }) => {
+test('photo shows with time on top and survives reload; Map is faded out without GPS', async ({ page }) => {
   await page.goto('/');
   await shoot(page, NO_GPS);
   await expect(page.getByRole('img', { name: 'Photo of the bike spot' })).toBeVisible();
   await expect(page.locator('.meta')).toContainText(/\d{2}:\d{2}/);
-  await expect(page.getByRole('button', { name: 'Map' })).toHaveCount(0);
-  await page.getByRole('textbox', { name: 'Row or code' }).fill('B7');
+  await expect(page.getByRole('button', { name: 'Map' })).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Row or note' }).fill('B7');
   await page.reload();
   await expect(page.getByRole('img', { name: 'Photo of the bike spot' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Row or code' })).toHaveValue('B7');
+  await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('B7');
   await noScroll(page);
 });
 
@@ -41,40 +40,40 @@ test('QR code in the photo fills the row and shows the QR icon (zxing fallback)'
   await page.addInitScript(() => { delete (window as any).BarcodeDetector; }); // force the fallback path used where there is no built-in detector
   await page.goto('/');
   await shoot(page, QR);
-  await expect(page.getByRole('textbox', { name: 'Row or code' })).toHaveValue('Delft-15aL-B.43', { timeout: 30_000 });
+  await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('Delft-15aL-B.43', { timeout: 30_000 });
   await expect(page.locator('.qr-ico')).toBeVisible();
-  await page.getByRole('textbox', { name: 'Row or code' }).fill('mine'); // typing replaces it and drops the icon
+  await page.getByRole('textbox', { name: 'Row or note' }).fill('mine'); // typing replaces it and drops the icon
   await expect(page.locator('.qr-ico')).toHaveCount(0);
 });
 
-test('a photo without a QR code leaves the row empty', async ({ page }) => {
+test('QR of a web address in a big camera-size photo, with the built-in detector present but finding nothing', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).BarcodeDetector = class { static getSupportedFormats = async () => ['qr_code']; detect = async () => []; }; });
+  await page.goto('/');
+  await shoot(page, 'tests/fixtures/qr-website-big.jpg');
+  await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('https://example.com/find-my-fiets', { timeout: 30_000 });
+});
+
+test('a photo without a QR code leaves the row empty and says so', async ({ page }) => {
   await page.goto('/');
   await shoot(page, NO_GPS);
   await expect(page.getByRole('img', { name: 'Photo of the bike spot' })).toBeVisible();
-  await page.waitForTimeout(2500);
-  await expect(page.getByRole('textbox', { name: 'Row or code' })).toHaveValue('');
+  await expect(page.getByText('No QR code found')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('');
 });
 
-test('GPS photo: coordinates on the image, Map opens a dialog with the map', async ({ page }) => {
+test('GPS photo: Map opens a dialog with the map and a full-width Google Maps button', async ({ page }) => {
   await stubTiles(page);
   await page.goto('/');
   await shoot(page, GPS);
-  await expect(page.locator('.meta')).toContainText('52.01160, 4.35710');
+  await expect(page.locator('.meta')).not.toContainText('52.0'); // time only, no coordinates
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(page.getByRole('img', { name: 'Map with the bike spot' })).toBeVisible();
   await expect(page.locator('.leaflet-marker-icon')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Open in Google Maps' })).toHaveAttribute('href', /maps\?q=52\.011600,4\.357100/);
-});
-
-test('note opens in a dialog and is kept', async ({ page }) => {
-  await page.goto('/');
-  await shoot(page, NO_GPS);
-  await page.getByRole('button', { name: 'Note' }).click();
-  await page.getByRole('textbox', { name: 'Note' }).fill('by the pillar');
-  await page.getByRole('button', { name: 'Done' }).click();
-  await page.reload();
-  await page.getByRole('button', { name: 'Note' }).click();
-  await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('by the pillar');
+  const link = page.getByRole('link', { name: 'Open in Google Maps' });
+  await expect(link).toHaveAttribute('href', /maps\?q=52\.011600,4\.357100/);
+  const [l, m] = await Promise.all([link.boundingBox(), page.locator('.map').boundingBox()]);
+  expect(Math.abs(l!.width - m!.width)).toBeLessThan(2); // same width as the map
+  expect(l!.y).toBeGreaterThan(m!.y + m!.height - 1); // under it
 });
 
 test('share uses the device share sheet with the photo and text', async ({ page }) => {
@@ -85,11 +84,11 @@ test('share uses the device share sheet with the photo and text', async ({ page 
   });
   await page.goto('/');
   await shoot(page, GPS);
-  await page.getByRole('textbox', { name: 'Row or code' }).fill('C2');
+  await page.getByRole('textbox', { name: 'Row or note' }).fill('C2');
   await page.getByRole('button', { name: 'Share' }).click();
   const shared = await page.evaluate(() => (window as any).shared);
   expect(shared.files).toBe(1);
-  expect(shared.text).toContain('Row C2');
+  expect(shared.text).toContain('C2\nParked');
   expect(shared.text).toContain('maps?q=52.011600,4.357100');
 });
 
@@ -98,11 +97,11 @@ test('a new photo replaces the old; delete brings back the one before; one only 
   const img = page.getByRole('img', { name: 'Photo of the bike spot' });
   await shoot(page, NO_GPS);
   await expect(img).toBeVisible();
-  await page.getByRole('textbox', { name: 'Row or code' }).fill('first');
+  await page.getByRole('textbox', { name: 'Row or note' }).fill('first');
   await shoot(page, GPS);
-  await expect(page.getByRole('textbox', { name: 'Row or code' })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('');
   await page.getByRole('button', { name: 'Delete this photo' }).click(); // the second was a mistake
-  await expect(page.getByRole('textbox', { name: 'Row or code' })).toHaveValue('first');
+  await expect(page.getByRole('textbox', { name: 'Row or note' })).toHaveValue('first');
   await page.getByRole('button', { name: 'Delete this photo' }).click();
   await expect(page.getByText('Take a photo of where you parked your bike.')).toBeVisible(); // nothing older is kept
 });

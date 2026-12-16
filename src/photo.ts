@@ -1,6 +1,6 @@
 import { scanQr } from './qr';
 
-export interface Shot { photo: Blob; lat?: number; lon?: number; qr: Promise<string | undefined> }
+export interface Shot { photo: Blob; lat?: number; lon?: number; qr: Promise<string | undefined> } // qr rejects if the scan failed
 const MAX = 1600;
 
 // Reads GPS from the camera file first (the resize below drops all EXIF data) and scans the full-size image for a QR code.

@@ -3,7 +3,7 @@ import { coords, hasGps, mapsUrl, remove, shareText, take, withScan } from '../s
 
 let failed = 0;
 const check = (name, ok) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); if (!ok) failed++; };
-const spot = (at, extra = {}) => ({ at, row: '', note: '', qr: false, photo: {}, ...extra });
+const spot = (at, extra = {}) => ({ at, row: '', qr: false, photo: {}, ...extra });
 
 // keep one previous photo
 {
@@ -29,9 +29,9 @@ const spot = (at, extra = {}) => ({ at, row: '', note: '', qr: false, photo: {},
 
 // share message and map link
 {
-  const s = spot(Date.UTC(2026, 11, 15, 9, 30), { row: ' B7 ', note: 'by the pillar', lat: 52.0116, lon: 4.3571 });
+  const s = spot(Date.UTC(2026, 11, 15, 9, 30), { row: ' B7, by the pillar ', lat: 52.0116, lon: 4.3571 });
   const t = shareText(s, 'en-GB');
-  check('share text has row, note, maps link and coords', t.includes('Row B7') && t.includes('by the pillar') && t.includes('https://www.google.com/maps?q=52.011600,4.357100') && t.includes(coords(s)));
+  check('share text has the row text, maps link and coords', t.startsWith('B7, by the pillar\n') && t.includes('https://www.google.com/maps?q=52.011600,4.357100') && t.includes(coords(s)));
   check('share text without GPS has no link', !shareText({ ...s, lat: undefined, lon: undefined }, 'en-GB').includes('google'));
   check('gps check rejects missing and out of range', hasGps(s) && !hasGps({ lat: 1 }) && !hasGps({ lat: 91, lon: 0 }));
   check('maps link has six decimals', mapsUrl({ lat: 1, lon: 2 }).endsWith('1.000000,2.000000'));

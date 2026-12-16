@@ -1,6 +1,6 @@
 // Pure helpers, no React or browser APIs, so `npm test` runs them in Node.
 // The app keeps at most two spots: `cur` (shown) and `prev` (kept only so a mistaken photo can be deleted).
-export interface Spot { at: number; row: string; note: string; qr: boolean; lat?: number; lon?: number; photo: Blob }
+export interface Spot { at: number; row: string; qr: boolean; lat?: number; lon?: number; photo: Blob }
 export interface State { cur?: Spot; prev?: Spot }
 
 export const take = (s: State, spot: Spot): State => ({ cur: spot, prev: s.cur });
@@ -18,9 +18,9 @@ export const mapsUrl = (s: { lat: number; lon: number }) => `https://www.google.
 export const when = (at: number, locale?: string) =>
   new Date(at).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-// The message people paste into a chat: row or code, note, time, and a Google Maps link plus coordinates when the photo has a location.
+// The message people paste into a chat: the row or note text, time, and a Google Maps link plus coordinates when the photo has a location.
 export function shareText(s: Omit<Spot, 'photo'>, locale?: string): string {
-  const lines = [s.row.trim() && `Row ${s.row.trim()}`, s.note.trim(), `Parked ${when(s.at, locale)}`];
+  const lines = [s.row.trim(), `Parked ${when(s.at, locale)}`];
   if (hasGps(s)) lines.push(mapsUrl(s), coords(s));
   return lines.filter(Boolean).join('\n');
 }
