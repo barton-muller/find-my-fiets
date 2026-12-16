@@ -17,7 +17,7 @@ a { color: var(--mtrl-sys-color-primary); }
 .rowfield input::placeholder { color: var(--mtrl-sys-color-on-surface-variant); }
 .qr-ico { color: var(--mtrl-sys-color-primary); }
 
-.empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; color: var(--mtrl-sys-color-on-surface-variant); }
+.empty { position: absolute; inset: 0; background: var(--mtrl-sys-color-surface-container); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; color: var(--mtrl-sys-color-on-surface-variant); }
 .empty-icon svg { width: 56px; height: 56px; fill: currentColor; opacity: .6; }
 .empty h1 { margin: 12px 0 4px; font-size: 22px; font-weight: 500; color: var(--mtrl-sys-color-on-surface); }
 .empty p { margin: 0; }

@@ -1,4 +1,4 @@
-# This app is local only and has no Settings, sync, sign-in or Tauri shell: skip those starter parts.
+# This app is local only and has no Settings, sync or sign-in: skip those starter parts. It does have the Tauri shell (Android).
 src/auth.ts
 src/sync.ts
 src/syncCore.ts
@@ -9,11 +9,6 @@ src/shell.css
 src/AppShell.tsx
 src/providerIcons.ts
 src/views/**
-src-tauri/**
-.github/workflows/release.yml
-scripts/check-android.mjs
-scripts/check-tauri.mjs
-scripts/setup-release.sh
 playwright.host.config.ts
 # The app has its own versions of these (checked by hand against the starter's).
 src/Dialog.tsx
@@ -21,11 +16,7 @@ src/ui.tsx
 src/vite-env.d.ts
 vite.config.ts
 package.json#dependencies.**
-package.json#devDependencies.@tauri-apps/cli
-package.json#scripts.tauri
 package.json#scripts.hook
 package.json#scripts.test:host
 package.json#scripts.test:ui:host
-package.json#scripts.test:tauri
-package.json#scripts.test:android
 package.json#scripts.screenshots
