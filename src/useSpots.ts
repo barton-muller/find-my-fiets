@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { del, get, set } from './storage';
+import { batch, get } from './storage';
 import { remove as dropCur, take, withLocation, withScan, type Spot, type State } from './spot';
 
 // Local only: the current spot and one previous one live in IndexedDB. Each is stored as a small record plus its photo as raw bytes
@@ -19,18 +19,20 @@ async function load(): Promise<State> {
 }
 
 async function save(old: State, next: State) {
+  const puts: [IDBValidKey, unknown][] = [], dels: IDBValidKey[] = [];
   for (const k of SLOTS) {
     const n = next[k];
     if (n === old[k]) continue;
-    if (!n) { await del(k); continue; }
+    if (!n) { dels.push(k); continue; }
     const { photo, ...meta } = n;
-    if (!SLOTS.some((s) => old[s]?.at === n.at)) await set(photoKey(n.at), await photo.arrayBuffer()); // a new photo
-    await set(k, meta);
+    if (!SLOTS.some((s) => old[s]?.at === n.at)) puts.push([photoKey(n.at), await photo.arrayBuffer()]); // a new photo
+    puts.push([k, meta]);
   }
   for (const k of SLOTS) { // photos no longer used by either slot
     const o = old[k];
-    if (o && !SLOTS.some((s) => next[s]?.at === o.at)) await del(photoKey(o.at));
+    if (o && !SLOTS.some((s) => next[s]?.at === o.at)) dels.push(photoKey(o.at));
   }
+  if (puts.length || dels.length) await batch(puts, dels); // one transaction, so a crash never leaves half a change
 }
 
 export function useSpots() {

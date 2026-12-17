@@ -50,8 +50,8 @@ export function App() {
       const shot = await readShot(f);
       const at = Date.now();
       const prep = secs();
-      await add({ at, row: '', qr: false, lat: shot.lat, lon: shot.lon, photo: shot.photo });
-      const saved = secs(); // photo prepared, then written to the device
+      let saved = '...'; // the photo is on screen at once; the write to the device finishes in the background
+      void add({ at, row: '', qr: false, lat: shot.lat, lon: shot.lon, photo: shot.photo }).then(() => { saved = secs(); });
       // No GPS in the photo itself: use the phone's position from the tap (waiting up to 4 s for it, without holding anything else up). If the page was reloaded while the camera was open there is no tap fix: ask now.
       const pos = shot.lat !== undefined ? undefined : (fix.current ?? currentPosition());
       void pos?.then((p) => { if (p) void located(at, p); }); // a slow fix still lands, after the status line has stopped waiting
