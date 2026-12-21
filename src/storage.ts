@@ -8,14 +8,3 @@ const db: UseStore = createStore(`${BRAND.storage}-db`, 'keyval');
 export const get = <T = unknown>(key: IDBValidKey) => iget<T>(key, db);
 export const set = (key: IDBValidKey, value: unknown) => iset(key, value, db);
 export const del = (key: IDBValidKey) => idel(key, db);
-
-// Several writes in ONE transaction: on Android each transaction is a separate flush to storage, so four small writes cost four waits.
-export const batch = (puts: [IDBValidKey, unknown][], dels: IDBValidKey[]) =>
-  db('readwrite', (s) => {
-    puts.forEach(([k, v]) => s.put(v, k));
-    dels.forEach((k) => s.delete(k));
-    return new Promise<void>((ok, no) => {
-      s.transaction.oncomplete = () => ok();
-      s.transaction.onerror = s.transaction.onabort = () => no(s.transaction.error);
-    });
-  });
